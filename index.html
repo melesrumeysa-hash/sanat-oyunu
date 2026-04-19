@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fransız Ressamlar Yarışması</title>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <style>
+        :root { --fr-blue: #002395; --fr-red: #ed2939; --cream: #fffdf5; --gold: #8e6d2d; }
+        
+        body { 
+            background: #b9d1ea; font-family: 'Georgia', serif; 
+            display: flex; flex-direction: column; align-items: center; 
+            padding: 10px; margin: 0; overflow-x: hidden; 
+        }
+        
+        /* Altın Çerçeve */
+        .frame { 
+            border: 12px solid var(--gold); background: white; 
+            width: 90vw; max-width: 420px; height: 65vw; max-height: 320px; 
+            display: flex; align-items: center; justify-content: center; 
+            margin-top: 20px; box-shadow: 0 10px 20px rgba(0,0,0,0.3); 
+        }
+        img { max-width: 100%; max-height: 100%; object-fit: contain; }
+        
+        /* Açıklama Kutusu */
+        .description-box { 
+            background: rgba(255,255,255,0.9); border-left: 5px solid var(--gold); 
+            padding: 10px; margin: 15px 0; width: 85vw; max-width: 400px; 
+            font-style: italic; font-size: 0.9rem; text-align: center; color: #333;
+        }
+
+        /* Butonlar - Mobilde alt alta, PC'de yan yana */
+        .btns { 
+            display: grid; grid-template-columns: 1fr 1fr; gap: 10px; 
+            width: 90vw; max-width: 420px; 
+        }
+        @media (max-width: 600px) { .btns { grid-template-columns: 1fr; } }
+
+        button { 
+            padding: 14px; border: 3px solid var(--gold); cursor: pointer; 
+            font-weight: bold; background: var(--cream); font-family: 'Georgia', serif; 
+            transition: 0.3s;
+        }
+        button:hover { background: #f0e68c; }
+
+        /* Joker Horoz */
+        #joker-btn { position: fixed; right: 20px; bottom: 20px; cursor: pointer; text-align: center; z-index: 10; }
+        .rooster-circle { 
+            width: 75px; height: 75px; background: var(--cream); 
+            border-radius: 50%; border: 3px solid var(--fr-blue); 
+            display: flex; align-items: center; justify-content: center; 
+            position: relative; box-shadow: 0 5px 10px rgba(0,0,0,0.2); 
+        }
+        .joker-badge { 
+            position: absolute; top: -5px; right: -5px; background: var(--fr-red); 
+            color: white; border-radius: 50%; padding: 2px 8px; font-size: 14px; 
+        }
+
+        /* Sonuç Paneli */
+        #result-screen { 
+            display: none; text-align: center; background: white; 
+            padding: 30px; border: 8px solid var(--gold); 
+            position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); 
+            z-index: 1000; width: 80%; max-width: 350px; 
+        }
+        .error { color: red; font-weight: bold; font-size: 13px; text-align: center; padding: 10px; }
+    </style>
+</head>
+<body>
+
+    <div id="game-area">
+        <div class="frame">
+            <div id="error-msg" class="error" style="display:none;"></div>
+            <img id="ana-resim" src="" style="display:none;">
+        </div>
+
+        <div id="bilgi" class="description-box"></div>
+
+        <h3 style="text-align:center; color:#2c3e50;">BU ESER KİMİN?</h3>
+        <div class="btns" id="buton-yeri"></div>
+    </div>
+
+    <div id="joker-btn" onclick="jokerKullan()">
+        <div class="rooster-circle">
+            <span style="font-size: 40px;">🐓</span>
+            <span class="joker-badge" id="hak-sayisi">2</span>
+        </div>
+        <strong>JOKER</strong>
+    </div>
+
+    <div id="result-screen">
+        <h1 id="skor-yazi" style="font-size: 3rem; color: var(--gold);"></h1>
+        <p id="mesaj-yazi" style="font-weight: bold; font-size: 1.2rem;"></p>
+        <button onclick="location.reload()" style="width:100%;">YENİDEN DENE</button>
+    </div>
+
+<script>
+    const veriler = [
+        {id: 1, d: "Claude Monet", ext: ".jpg", b: "İzlenimcilik akımına adını veren, su üzerindeki ışık oyunlarını anlatan eser."}, 
+        {id: 2, d: "Eugène Delacroix", ext: ".jpg", b: "Fransız devrimci ruhunu ve özgürlüğe yürüyen halkı temsil eder."},
+        {id: 3, d: "Pierre-Auguste Renoir", ext: ".jpg", b: "Parisli insanların bir pazar öğleden sonrası eğlenmesini resmeder."}, 
+        {id: 4, d: "Edgar Degas", ext: ".jpg", b: "Balerinlerin sahne arkasındaki yorucu ve doğal anlarını yakalar."},
+        {id: 5, d: "Henri Matisse", ext: ".jpg", b: "Sadece birkaç renk ve sade çizgiyle dansın neşesini anlatır."}, 
+        {id: 6, d: "Paul Cézanne", ext: ".jpg", b: "Modern sanatın babasından ciddi ve geometrik bir köylü portresi."},
+        {id: 7, d: "Georges Seurat", ext: ".jpg", b: "Binlerce küçük noktadan oluşan huzurlu bir park manzarası."}, 
+        {id: 8, d: "Édouard Manet", ext: ".jpg", b: "Bu başyapıt, Paris'teki canlı bir gece kulübü ortamını ve barda çalışan kadının içe dönük, melankolik bakışlarını yansıtır.."},
+        {id: 9, d: "Paul Gauguin", ext: ".jpg", b: "Tahiti'de yapılan, hayatın evrelerini sorgulayan egzotik bir tablo."}, 
+        {id: 10, d: "Jean-François Millet", ext: ".jpg", b: "Tarlada başak toplayan kadınların zorlu hayat mücadelesini anlatır."}
+    ];
+
+    const digerRessamlar = ["Camille Pissarro", "Gustave Courbet", "Berthe Morisot", "Nicolas Poussin", "Maurice Utrillo", "Odilon Redon"];
+    
+    let sira = 0;
+    let dogruSayisi = 0;
+    let jokerHak = 2;
+
+    function yukle() {
+        if(sira >= veriler.length) { oyunBitti(); return; }
+        
+        const s = veriler[sira];
+        const resimElement = document.getElementById("ana-resim");
+        const hataElement = document.getElementById("error-msg");
+        const bilgiElement = document.getElementById("bilgi");
+        
+        // RESİM YOLU AYARI: Resimler dışarıda olduğu için direkt id+ext kullanıyoruz
+        resimElement.src = s.id + s.ext;
+        bilgiElement.innerText = s.b;
+        
+        resimElement.onload = () => {
+            resimElement.style.display = "block";
+            hataElement.style.display = "none";
+        };
+
+        resimElement.onerror = () => {
+            // Eğer resim dışarıda değilse, klasör içinde (tablolar/1.jpg) aramayı dene
+            if(!resimElement.src.includes("tablolar")) {
+                resimElement.src = "tablolar/" + s.id + s.ext;
+            } else {
+                resimElement.style.display = "none";
+                hataElement.style.display = "block";
+                hataElement.innerHTML = "RESİM BULUNAMADI:<br>" + s.id + s.ext;
+            }
+        };
+
+        // Şıkları Hazırla
+        const btnYeri = document.getElementById("buton-yeri");
+        btnYeri.innerHTML = "";
+        
+        let siklar = [s.d, ...digerRessamlar.sort(() => .5 - Math.random()).slice(0, 3)];
+        siklar.sort(() => .5 - Math.random());
+
+        siklar.forEach(isim => {
+            const b = document.createElement("button");
+            b.innerText = isim;
+            b.onclick = () => {
+                if(isim === s.d) {
+                    dogruSayisi++;
+                    confetti({ particleCount: 40, spread: 50, origin: { y: 0.8 }, colors: ['#002395', '#ffffff', '#ed2939'] });
+                } else {
+                    alert("Yanlış! Doğru cevap: " + s.d);
+                }
+                sira++;
+                yukle();
+            };
+            btnYeri.appendChild(b);
+        });
+    }
+
+    function jokerKullan() {
+        if(jokerHak <= 0) return;
+        const dogruCevap = veriler[sira].d;
+        let elenen = 0;
+        document.querySelectorAll("#buton-yeri button").forEach(b => {
+            if(b.innerText !== dogruCevap && elenen < 2 && b.style.visibility !== "hidden") {
+                b.style.visibility = "hidden";
+                elenen++;
+            }
+        });
+        jokerHak--;
+        document.getElementById("hak-sayisi").innerText = jokerHak;
+    }
+
+    function oyunBitti() {
+        document.getElementById("game-area").style.display = "none";
+        document.getElementById("joker-btn").style.display = "none";
+        const ekran = document.getElementById("result-screen");
+        ekran.style.display = "block";
+        document.getElementById("skor-yazi").innerText = dogruSayisi + " / 10";
+        
+        const m = document.getElementById("mesaj-yazi");
+        if(dogruSayisi <= 4) m.innerText = "Elinden geleni yaptın, Bravo!";
+        else if(dogruSayisi <= 8) m.innerText = "Harika bir sanat sever yolundasın!";
+        else m.innerText = "Mükemmel! Tam bir sanat küratörüsün!";
+        
+        confetti({ particleCount: 150, spread: 70, origin: { y: 0.6 } });
+    }
+
+    yukle();
+</script>
+</body>
+</html>
